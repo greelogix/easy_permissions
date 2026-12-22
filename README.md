@@ -92,6 +92,7 @@ dart run easy_permissions_manager:setup
 Initialize the library in your `main()` method.
 
 ```dart
+import 'package:flutter/widgets.dart';
 import 'package:easy_permissions_manager/easy_permissions_manager.dart';
 
 void main() async {
@@ -103,6 +104,29 @@ void main() async {
   runApp(const MyApp());
 }
 ```
+
+### Using a custom configuration path
+
+The setup command edits native declarations. It does not change the asset path the app reads at startup. Keep the same path in all three places.
+
+1. Register the file under `flutter.assets` in the app's `pubspec.yaml`.
+
+   ```yaml
+   flutter:
+     assets:
+       - assets/permissions/staging.json
+   ```
+
+2. From the app directory, preview the native changes and then apply them.
+
+   ```sh
+   dart run easy_permissions_manager:setup --config assets/permissions/staging.json --dry-run
+   dart run easy_permissions_manager:setup --config assets/permissions/staging.json
+   ```
+
+3. Before calling `runApp`, load the registered asset with `await EasyPermissions.initFromAsset('assets/permissions/staging.json');`.
+
+If the dashboard is empty, check the asset path and JSON first. A failed asset load resets the configuration. A permission configured with `"required": false` is disabled and omitted from batch requests.
 
 ### Requesting Permissions
 You can request a single permission or all enabled permissions at once.
