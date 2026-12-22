@@ -56,7 +56,8 @@ class _PermissionDashboardState extends State<PermissionDashboard>
     with WidgetsBindingObserver {
   int _refreshId = 0;
   Map<String, PermissionResult> _statuses = {};
-  final Set<String> _loadingKeys = {};
+  bool _requesting = false;
+  String? _activeKey;
   bool _loading = true;
 
   @override
@@ -88,21 +89,27 @@ class _PermissionDashboardState extends State<PermissionDashboard>
     });
   }
 
-  Future<void> _askPermission(String key) async {
+  Future<void> _requestPermissions([String? key]) async {
+    if (_requesting) return;
     setState(() {
-      _loadingKeys.add(key);
+      _requesting = true;
+      _activeKey = key;
     });
-    await EasyPermissions.askPermissionDetailed(key);
-    await _refreshStatuses();
-    if (!mounted) return;
-    setState(() {
-      _loadingKeys.remove(key);
-    });
-  }
-
-  Future<void> _askAll() async {
-    await EasyPermissions.askDetailed();
-    await _refreshStatuses();
+    try {
+      if (key == null) {
+        await EasyPermissions.askDetailed();
+      } else {
+        await EasyPermissions.askPermissionDetailed(key);
+      }
+      await _refreshStatuses();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _requesting = false;
+          _activeKey = null;
+        });
+      }
+    }
   }
 
   Future<void> _openSettings() async {
@@ -167,8 +174,10 @@ class _PermissionDashboardState extends State<PermissionDashboard>
                     (key) => PermissionCard(
                       keyName: key,
                       result: _statuses[key]!,
-                      isLoading: _loadingKeys.contains(key),
-                      onAsk: () => _askPermission(key),
+                      isLoading: _activeKey == key,
+                      onAsk: _requesting
+                          ? null
+                          : () => _requestPermissions(key),
                       onOpenSettings: _openSettings,
                     ),
                   ),
@@ -179,7 +188,9 @@ class _PermissionDashboardState extends State<PermissionDashboard>
                         child: SizedBox(
                           height: 55,
                           child: FilledButton.icon(
-                            onPressed: _askAll,
+                            onPressed: _requesting
+                                ? null
+                                : () => _requestPermissions(),
                             icon: const Icon(Icons.playlist_add_check_rounded),
                             label: const Text(
                               "Request All",
@@ -285,7 +296,7 @@ class PermissionCard extends StatelessWidget {
   final String keyName;
   final PermissionResult result;
   final bool isLoading;
-  final VoidCallback onAsk;
+  final VoidCallback? onAsk;
   final VoidCallback onOpenSettings;
 
   const PermissionCard({
